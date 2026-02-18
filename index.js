@@ -1,5 +1,3 @@
-const { program } = require('commander');
-
 const { parseCommand } = require('./lib/parse-command');
 const { findNote, findNotesUnderChannel } = require('./lib/slite/find-slite-note');
 const { fetchSliteNoteContent } = require('./lib/slite/fetch-slite-note-content');
@@ -14,10 +12,10 @@ const { createConfluencePage } = require('./lib/confluence/create-confluence-pag
     : await findNote(sliteCxt.origin, sliteCxt.token, sliteCxt.noteId, recursive);
 
   if (dryRun) {
-    console.log(`The following Slite notes are migrated under ${program.to}`);
+    console.log(`The following Slite notes will be migrated under Confluence page ${confluenceCxt.pageId}`);
     for (const note of notes) {
       console.log(`noteId: ${note.id}, noteTitle: ${note.title}`);
-      await fetchSliteNoteContent(note.publicShareToken, note.title, sliteCxt);
+      await fetchSliteNoteContent(note.id, note.title, sliteCxt);
     }
     return;
   }
@@ -27,7 +25,7 @@ const { createConfluencePage } = require('./lib/confluence/create-confluence-pag
   for (const note of notes) {
     console.log(`\nMigrating note (noteId: ${note.id}, noteTitle: ${note.title}) ...`);
 
-    const xhtml = await fetchSliteNoteContent(note.publicShareToken, note.title, sliteCxt);
+    const xhtml = await fetchSliteNoteContent(note.id, note.title, sliteCxt);
 
     const parentPageId = note.parentNoteId ? createdPages[note.parentNoteId] : confluenceCxt.pageId;
     const pageId = await createConfluencePage(note.title, xhtml, parentPageId, bypassDuplicateError, confluenceCxt);

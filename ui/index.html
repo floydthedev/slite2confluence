@@ -169,6 +169,11 @@
           </label>
 
           <label>
+            Confluence Cloud ID (optional, for scoped Atlassian tokens)
+            <input id="confluenceCloudId" name="confluenceCloudId" type="text" placeholder="Optional: Atlassian cloud id">
+          </label>
+
+          <label>
             Slite Source URL (channel or note)
             <input id="sliteUrl" name="sliteUrl" type="text" placeholder="https://your.slite.com/app/channels/..." required>
           </label>
@@ -246,6 +251,7 @@
           sliteToken: document.getElementById('sliteToken').value.trim(),
           confluenceToken: document.getElementById('confluenceToken').value.trim(),
           confluenceEmail: document.getElementById('confluenceEmail').value.trim(),
+          confluenceCloudId: document.getElementById('confluenceCloudId').value.trim(),
           sliteUrl: document.getElementById('sliteUrl').value.trim(),
           confluenceUrl: document.getElementById('confluenceUrl').value.trim(),
           recursive: document.getElementById('recursive').checked,

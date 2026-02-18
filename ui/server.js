@@ -40,6 +40,7 @@ function startMigration(options) {
   if (options.dryRun) args.push('--dry-run');
   if (options.recursive) args.push('--recursive');
   if (options.bypassDuplicateError) args.push('--bypass-duplicate-error');
+  if (options.confluenceCloudId) args.push('--confluence-cloud-id', options.confluenceCloudId);
   args.push(options.sliteUrl, options.confluenceUrl);
 
   const child = spawn(process.execPath, args, {
@@ -143,6 +144,7 @@ const server = http.createServer(async (req, res) => {
         sliteToken: body.sliteToken.trim(),
         confluenceToken: body.confluenceToken.trim(),
         confluenceEmail: body.confluenceEmail.trim(),
+        confluenceCloudId: typeof body.confluenceCloudId === 'string' ? body.confluenceCloudId.trim() : '',
         sliteUrl: body.sliteUrl.trim(),
         confluenceUrl: body.confluenceUrl.trim(),
         dryRun: Boolean(body.dryRun),
