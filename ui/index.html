@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Slite to Confluence Transfer</title>
+    <style>
+      :root {
+        --bg: #f2f4f7;
+        --panel: #ffffff;
+        --text: #1f2937;
+        --muted: #6b7280;
+        --accent: #0f766e;
+        --accent-hover: #115e59;
+        --border: #d1d5db;
+        --console: #111827;
+        --console-text: #e5e7eb;
+        --stderr: #fca5a5;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        color: var(--text);
+        background: radial-gradient(circle at 100% 0%, #d1fae5 0%, var(--bg) 40%);
+      }
+
+      .layout {
+        margin: 0 auto;
+        max-width: 900px;
+        display: grid;
+        gap: 16px;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        box-shadow: 0 8px 24px rgba(17, 24, 39, 0.08);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.5rem;
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      form {
+        display: grid;
+        gap: 12px;
+      }
+
+      label {
+        display: grid;
+        gap: 6px;
+        font-weight: 600;
+        font-size: 0.95rem;
+      }
+
+      input[type="text"],
+      input[type="email"],
+      input[type="password"] {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 0.95rem;
+      }
+
+      .checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+
+      .checks label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 500;
+      }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 8px;
+        padding: 10px 14px;
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      #start {
+        background: var(--accent);
+        color: #fff;
+      }
+
+      #start:hover {
+        background: var(--accent-hover);
+      }
+
+      #clear {
+        background: #e5e7eb;
+        color: #111827;
+      }
+
+      #status {
+        margin-top: 8px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      #console {
+        margin: 0;
+        min-height: 260px;
+        max-height: 420px;
+        overflow: auto;
+        border-radius: 8px;
+        border: 1px solid #0b1220;
+        background: var(--console);
+        color: var(--console-text);
+        padding: 12px;
+        font-family: ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        font-size: 0.84rem;
+        line-height: 1.45;
+        white-space: pre-wrap;
+      }
+
+      .stderr {
+        color: var(--stderr);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <section class="panel">
+        <h1>Slite to Confluence Transfer</h1>
+        <p>Run migrations locally and watch command output in real time.</p>
+      </section>
+
+      <section class="panel">
+        <form id="migration-form">
+          <label>
+            Slite API Token
+            <input id="sliteToken" name="sliteToken" type="password" required>
+          </label>
+
+          <label>
+            Confluence API Token
+            <input id="confluenceToken" name="confluenceToken" type="password" required>
+          </label>
+
+          <label>
+            Confluence Email
+            <input id="confluenceEmail" name="confluenceEmail" type="email" required>
+          </label>
+
+          <label>
+            Slite Source URL (channel or note)
+            <input id="sliteUrl" name="sliteUrl" type="text" placeholder="https://your.slite.com/app/channels/..." required>
+          </label>
+
+          <label>
+            Confluence Parent Page URL
+            <input id="confluenceUrl" name="confluenceUrl" type="text" placeholder="https://your.atlassian.net/wiki/spaces/..." required>
+          </label>
+
+          <div class="checks">
+            <label><input id="recursive" name="recursive" type="checkbox" checked> Recursive</label>
+            <label><input id="dryRun" name="dryRun" type="checkbox"> Dry run</label>
+            <label><input id="bypassDuplicateError" name="bypassDuplicateError" type="checkbox"> Bypass duplicate title error</label>
+          </div>
+
+          <div class="actions">
+            <button id="start" type="submit">Start transfer</button>
+            <button id="clear" type="button">Clear output</button>
+          </div>
+        </form>
+        <div id="status">Idle</div>
+      </section>
+
+      <section class="panel">
+        <pre id="console">Console output will appear here.</pre>
+      </section>
+    </div>
+
+    <script>
+      const form = document.getElementById('migration-form');
+      const output = document.getElementById('console');
+      const status = document.getElementById('status');
+      const clearButton = document.getElementById('clear');
+      const startButton = document.getElementById('start');
+      let source = null;
+
+      function setStatus(text) {
+        status.textContent = text;
+      }
+
+      function appendLine(text, className) {
+        const line = document.createElement('div');
+        if (className) line.className = className;
+        line.textContent = text;
+        output.appendChild(line);
+        output.scrollTop = output.scrollHeight;
+      }
+
+      function appendChunk(prefix, text, className) {
+        const rows = text.split('\n');
+        for (const row of rows) {
+          if (row.length === 0) continue;
+          appendLine(prefix + row, className);
+        }
+      }
+
+      function closeStream() {
+        if (!source) return;
+        source.close();
+        source = null;
+      }
+
+      clearButton.addEventListener('click', () => {
+        output.textContent = '';
+      });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        closeStream();
+        output.textContent = '';
+        setStatus('Starting transfer...');
+        startButton.disabled = true;
+
+        const payload = {
+          sliteToken: document.getElementById('sliteToken').value.trim(),
+          confluenceToken: document.getElementById('confluenceToken').value.trim(),
+          confluenceEmail: document.getElementById('confluenceEmail').value.trim(),
+          sliteUrl: document.getElementById('sliteUrl').value.trim(),
+          confluenceUrl: document.getElementById('confluenceUrl').value.trim(),
+          recursive: document.getElementById('recursive').checked,
+          dryRun: document.getElementById('dryRun').checked,
+          bypassDuplicateError: document.getElementById('bypassDuplicateError').checked
+        };
+
+        try {
+          const res = await fetch('/api/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const json = await res.json();
+          if (!res.ok) {
+            throw new Error(json.error || 'Unable to start transfer');
+          }
+
+          const jobId = json.jobId;
+          setStatus('Running: ' + jobId);
+          source = new EventSource('/api/events/' + encodeURIComponent(jobId));
+
+          source.onmessage = (messageEvent) => {
+            const eventData = JSON.parse(messageEvent.data);
+            if (eventData.type === 'log') {
+              const prefix = eventData.stream === 'stderr' ? '[stderr] ' : '[stdout] ';
+              const className = eventData.stream === 'stderr' ? 'stderr' : '';
+              appendChunk(prefix, eventData.text, className);
+              return;
+            }
+
+            if (eventData.type === 'error') {
+              appendLine('[error] ' + eventData.text, 'stderr');
+              return;
+            }
+
+            if (eventData.type === 'status' && eventData.status === 'started') {
+              appendLine('[status] Started');
+              return;
+            }
+
+            if (eventData.type === 'status' && eventData.status === 'finished') {
+              const code = typeof eventData.code === 'number' ? eventData.code : 'unknown';
+              appendLine('[status] Finished (exit code: ' + code + ')');
+              setStatus('Finished (exit code: ' + code + ')');
+              startButton.disabled = false;
+              closeStream();
+            }
+          };
+
+          source.onerror = () => {
+            appendLine('[error] Lost connection to server', 'stderr');
+            setStatus('Connection lost');
+            startButton.disabled = false;
+            closeStream();
+          };
+        } catch (error) {
+          appendLine('[error] ' + error.message, 'stderr');
+          setStatus('Failed to start');
+          startButton.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
