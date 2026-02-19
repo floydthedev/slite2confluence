@@ -184,6 +184,7 @@
           </label>
 
           <div class="checks">
+            <label><input id="applyConversion" name="applyConversion" type="checkbox" checked> Apply AST conversion pipeline</label>
             <label><input id="recursive" name="recursive" type="checkbox" checked> Recursive</label>
             <label><input id="dryRun" name="dryRun" type="checkbox"> Dry run</label>
             <label><input id="bypassDuplicateError" name="bypassDuplicateError" type="checkbox"> Bypass duplicate title error</label>
@@ -254,6 +255,7 @@
           confluenceCloudId: document.getElementById('confluenceCloudId').value.trim(),
           sliteUrl: document.getElementById('sliteUrl').value.trim(),
           confluenceUrl: document.getElementById('confluenceUrl').value.trim(),
+          applyConversion: document.getElementById('applyConversion').checked,
           recursive: document.getElementById('recursive').checked,
           dryRun: document.getElementById('dryRun').checked,
           bypassDuplicateError: document.getElementById('bypassDuplicateError').checked

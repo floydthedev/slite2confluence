@@ -4,7 +4,7 @@ A tool for migration from Slite to Confluence Cloud.
 
 This project now uses:
 - Slite Public API (`https://api.slite.com/v1`)
-- Confluence Cloud REST API (`/wiki/rest/api/content`)
+- Confluence Cloud REST API v2 (`/wiki/api/v2/pages`)
 
 ### Basic Usage
 
@@ -33,9 +33,32 @@ $ npx itareeee/slite2confl [options] <slite-url> <confluence-url>
 #### Arbitrary Options:
 - `-r, --recursive`
 - `-d, --dry-run`
+- `--no-convert` (publish raw markdown in a `<pre>` block instead of AST-rendered storage)
 - `--bypass-duplicate-error`
 - `--confluence-cloud-id` (or env `CONFLUENCE_CLOUD_ID`)
   - Use this when you are using scoped Atlassian API tokens via `api.atlassian.com`
+
+### Migration Pipeline
+
+By default, migration uses a structured pipeline:
+
+1. Fetch Slite content via API as Markdown (`format=md`) and structured blocks (when available).
+2. Convert to an internal AST (`lib/ast/build-internal-ast.js`).
+3. Render AST to Confluence storage XHTML + macros (`lib/ast/render-confluence-storage.js`).
+4. Resolve mention tokens to Confluence user tags (fallback to plain text name if no user exists).
+5. Publish using Confluence REST API v2 pages endpoint.
+
+Current AST rendering supports:
+- headings, paragraphs, dividers, blockquotes
+- ordered/bulleted/task lists (including nested lists)
+- code blocks (Confluence code macro)
+- callouts (Info/Tip/Note/Warning macros)
+- toggles (Expand macro)
+- tables
+- embeds as links
+- images as URL-based Confluence image nodes (`ri:url`)
+- file links
+- mention detection from `@Name` and flattened mention badge text
 
 ### Local UI
 

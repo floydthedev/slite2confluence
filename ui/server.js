@@ -39,6 +39,7 @@ function startMigration(options) {
   const args = [path.join(ROOT_DIR, 'bin', 'slite2confl.js')];
   if (options.dryRun) args.push('--dry-run');
   if (options.recursive) args.push('--recursive');
+  if (!options.applyConversion) args.push('--no-convert');
   if (options.bypassDuplicateError) args.push('--bypass-duplicate-error');
   if (options.confluenceCloudId) args.push('--confluence-cloud-id', options.confluenceCloudId);
   args.push(options.sliteUrl, options.confluenceUrl);
@@ -149,6 +150,7 @@ const server = http.createServer(async (req, res) => {
         confluenceUrl: body.confluenceUrl.trim(),
         dryRun: Boolean(body.dryRun),
         recursive: Boolean(body.recursive),
+        applyConversion: body.applyConversion !== false,
         bypassDuplicateError: Boolean(body.bypassDuplicateError),
       });
       sendJson(res, 200, { jobId });
