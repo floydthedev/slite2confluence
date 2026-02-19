@@ -151,3 +151,10 @@ test('renders markdown mailto links as confluence links', () => {
 
   assert.match(rendered.value, /<a href="mailto:jo\.inkmedia@gmail\.com">jo\.inkmedia@gmail\.com<\/a>/);
 });
+
+test('renders markdown tel links as confluence links', () => {
+  const ast = parseSliteMarkdownToAst('[+61 2 9004 2273](tel:+61290042273)');
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<a href="tel:\+61290042273">\+61 2 9004 2273<\/a>/);
+});
