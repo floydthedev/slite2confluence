@@ -50,6 +50,7 @@ By default, migration uses a structured pipeline:
 
 Current AST rendering supports:
 - headings, paragraphs, dividers, blockquotes
+- table of contents (`/toc` and `/outline` -> Confluence TOC macro, default H2-H4)
 - ordered/bulleted/task lists (including nested lists)
 - code blocks (Confluence code macro)
 - callouts (Info/Tip/Note/Warning macros)

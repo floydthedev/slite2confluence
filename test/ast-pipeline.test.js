@@ -31,6 +31,15 @@ test('renders flattened mention text as Confluence mention token', () => {
   assert.match(rendered.value, /\[\[SLITE_MENTION:Lynne%20Paytner\]\]/);
 });
 
+test('renders html mark tags as default Confluence highlight text', () => {
+  const ast = parseSliteMarkdownToAst('This is <mark>important</mark> text');
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<span style="background-color: rgb\(255,255,0\);">important<\/span>/);
+  assert.match(rendered.value, /important/);
+  assert.doesNotMatch(rendered.value, /&lt;mark&gt;/);
+});
+
 test('buildInternalAst prefers structured blocks when available', () => {
   const note = {
     markdown: '# markdown title',
@@ -51,8 +60,7 @@ test('renders markdown warning callout as error panel type', () => {
   const ast = parseSliteMarkdownToAst('!! warning Read this first');
   const rendered = renderAstToConfluenceStorage(ast);
 
-  assert.match(rendered.value, /ac:name="panel"/);
-  assert.match(rendered.value, /ac:name="panelType">error/);
+  assert.match(rendered.value, /ac:name="warning"/);
   assert.match(rendered.value, /Read this first/);
 });
 
@@ -65,7 +73,81 @@ test('builds exclamation block callout as warning panel type', () => {
   const ast = buildInternalAst(note);
   const rendered = renderAstToConfluenceStorage(ast);
 
-  assert.match(rendered.value, /ac:name="panel"/);
-  assert.match(rendered.value, /ac:name="panelType">warning/);
+  assert.match(rendered.value, /ac:name="note"/);
   assert.match(rendered.value, /Careful/);
+});
+
+test('parses escaped blockquote admonition note as callout panel', () => {
+  const markdown = [
+    '> \\[!NOTE]',
+    '> The owner of this section is @Lynne Paynter',
+  ].join('\n');
+  const ast = parseSliteMarkdownToAst(markdown);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /ac:name="info"/);
+  assert.doesNotMatch(rendered.value, /<blockquote>/);
+  assert.match(rendered.value, /\[\[SLITE_MENTION:Lynne%20Paynter\]\]/);
+});
+
+test('parses markdown toc marker and renders Confluence toc macro', () => {
+  const ast = parseSliteMarkdownToAst([
+    '# Title',
+    '[toc]',
+    '## Section',
+  ].join('\n'));
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.equal(ast.children[1].type, 'toc');
+  assert.match(rendered.value, /ac:name="toc"/);
+  assert.match(rendered.value, /ac:name="minLevel">2</);
+  assert.match(rendered.value, /ac:name="maxLevel">4</);
+  assert.match(rendered.value, /ac:name="type">list</);
+});
+
+test('maps toc-like Slite blocks to Confluence toc macro', () => {
+  const note = {
+    blocks: [
+      {
+        type: 'outline',
+        minLevel: 2,
+        maxLevel: 3,
+        include: '^(?!Appendix)',
+        exclude: 'Changelog',
+      },
+      { type: 'paragraph', text: 'After toc' },
+    ],
+  };
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.equal(ast.children[0].type, 'toc');
+  assert.match(rendered.value, /ac:name="toc"/);
+  assert.match(rendered.value, /ac:name="minLevel">2</);
+  assert.match(rendered.value, /ac:name="maxLevel">3</);
+  assert.match(rendered.value, /ac:name="include">\^\(\?!Appendix\)</);
+  assert.match(rendered.value, /ac:name="exclude">Changelog</);
+  assert.match(rendered.value, /After toc/);
+});
+
+test('parses /outline toc command with level and filter options', () => {
+  const ast = parseSliteMarkdownToAst('/outline levels=2-5 include="^(?!Appendix)" exclude="Changelog"');
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.equal(ast.children[0].type, 'toc');
+  assert.equal(ast.children[0].minLevel, 2);
+  assert.equal(ast.children[0].maxLevel, 5);
+  assert.equal(ast.children[0].include, '^(?!Appendix)');
+  assert.equal(ast.children[0].exclude, 'Changelog');
+  assert.match(rendered.value, /ac:name="minLevel">2</);
+  assert.match(rendered.value, /ac:name="maxLevel">5</);
+  assert.match(rendered.value, /ac:name="include">\^\(\?!Appendix\)</);
+  assert.match(rendered.value, /ac:name="exclude">Changelog</);
+});
+
+test('renders markdown mailto links as confluence links', () => {
+  const ast = parseSliteMarkdownToAst('[jo.inkmedia@gmail.com](mailto:jo.inkmedia@gmail.com)');
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<a href="mailto:jo\.inkmedia@gmail\.com">jo\.inkmedia@gmail\.com<\/a>/);
 });
