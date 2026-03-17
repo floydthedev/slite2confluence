@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:confluence.atlassian.com)",
+      "WebFetch(domain:developers.slite.com)",
+      "WebFetch(domain:developer.atlassian.com)",
+      "WebSearch",
+      "Bash(npm test:*)"
+    ]
+  }
+}

@@ -56,11 +56,11 @@ test('buildInternalAst prefers structured blocks when available', () => {
   assert.equal(ast.children[0].text, 'From blocks');
 });
 
-test('renders markdown warning callout as error panel type', () => {
+test('renders markdown warning callout as note panel type', () => {
   const ast = parseSliteMarkdownToAst('!! warning Read this first');
   const rendered = renderAstToConfluenceStorage(ast);
 
-  assert.match(rendered.value, /ac:name="warning"/);
+  assert.match(rendered.value, /ac:name="note"/);
   assert.match(rendered.value, /Read this first/);
 });
 
@@ -170,4 +170,33 @@ test('renders html br tags inside table cells as line breaks', () => {
   assert.match(rendered.value, /<table><tbody>/);
   assert.match(rendered.value, /<td>Strategic Leadership<br \/>Andrew Smith<br \/>Jonathan Tillick<\/td>/);
   assert.doesNotMatch(rendered.value, /&lt;br\s*\/?&gt;/);
+});
+
+test('renders Slite status block as Confluence status macro', () => {
+  const note = {
+    blocks: [
+      { type: 'status', status: { label: 'In progress', colorHex: '#2F80ED' } },
+    ],
+  };
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.equal(ast.children[0].type, 'status');
+  assert.equal(ast.children[0].label, 'In progress');
+  assert.match(rendered.value, /ac:name="status"/);
+  assert.match(rendered.value, /In progress/);
+  assert.match(rendered.value, /Blue/);
+});
+
+test('renders Slite status block with semantic colour override', () => {
+  const note = {
+    blocks: [
+      { type: 'status', status: { label: 'Blocked', colorHex: '#EB5757' } },
+    ],
+  };
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /Red/);
+  assert.match(rendered.value, /Blocked/);
 });
