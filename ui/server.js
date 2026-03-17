@@ -36,7 +36,7 @@ function startMigration(options) {
   const job = { id: jobId, status: 'running', history: [], clients: new Set() };
   jobs.set(jobId, job);
 
-  const args = [path.join(ROOT_DIR, 'bin', 'slite2confl.js')];
+  const args = [path.join(ROOT_DIR, 'bin', 'slite2confluence.js')];
   if (options.dryRun) args.push('--dry-run');
   if (options.recursive) args.push('--recursive');
   if (!options.applyConversion) args.push('--no-convert');
@@ -195,5 +195,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`slite2confl UI available at http://${HOST}:${PORT}`);
+  console.log(`Slite2Confluence UI available at http://${HOST}:${PORT}`);
 });

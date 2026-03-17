@@ -28,7 +28,7 @@ test('isSliteHostedUrl allows Slite domains and rejects external domains', () =>
 });
 
 test('downloadAttachment skips external URLs without fetching', async () => {
-  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'slite2confl-attachment-test-'));
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'slite2confluence-attachment-test-'));
   let fetchCalls = 0;
   const clients = {
     slite: {
@@ -59,7 +59,7 @@ test('downloadAttachment skips external URLs without fetching', async () => {
 });
 
 test('downloadAttachment downloads a slite-hosted file', async () => {
-  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'slite2confl-attachment-test-'));
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'slite2confluence-attachment-test-'));
   const headResponse = {
     headers: makeHeaders({
       'content-type': 'application/pdf',

@@ -1,5 +1,5 @@
 {
-  "name": "@itareeee/slite2confl",
+  "name": "slite2confluence",
   "version": "0.2.6",
   "description": "Migrate Slite notes and channels into Confluence Cloud",
   "main": "index.js",
@@ -8,16 +8,13 @@
     "ui": "node ui/server.js"
   },
   "bin": {
-    "slite2confl": "bin/slite2confl.js"
+    "slite2confluence": "bin/slite2confluence.js"
   },
-  "author": "itareeee",
+  "author": "floydthedev",
   "license": "ISC",
   "dependencies": {
     "commander": "^5.1.0",
     "node-fetch": "^2.6.0",
     "short-uuid": "^3.1.1"
-  },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com/"
   }
 }

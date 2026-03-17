@@ -1,4 +1,4 @@
-# slite2confl
+# Slite2Confluence
 
 A tool for migration from Slite to Confluence Cloud.
 
@@ -8,8 +8,8 @@ This project now uses:
 
 ### Basic Usage
 
-```
-$ npx itareeee/slite2confl [options] <slite-url> <confluence-url>
+```bash
+$ npx slite2confluence [options] <slite-url> <confluence-url>
 ```
 
 #### Arguments
