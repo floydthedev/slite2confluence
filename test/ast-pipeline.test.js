@@ -167,8 +167,8 @@ test('renders html br tags inside table cells as line breaks', () => {
   ].join('\n'));
   const rendered = renderAstToConfluenceStorage(ast);
 
-  assert.match(rendered.value, /<table><tbody>/);
-  assert.match(rendered.value, /<td>Strategic Leadership<br \/>Andrew Smith<br \/>Jonathan Tillick<\/td>/);
+  assert.match(rendered.value, /<table><thead>/);
+  assert.match(rendered.value, /<td><p>Strategic Leadership<br \/>Andrew Smith<br \/>Jonathan Tillick<\/p><\/td>/);
   assert.doesNotMatch(rendered.value, /&lt;br\s*\/?&gt;/);
 });
 
@@ -199,4 +199,175 @@ test('renders Slite status block with semantic colour override', () => {
 
   assert.match(rendered.value, /Red/);
   assert.match(rendered.value, /Blocked/);
+});
+
+test('renders task lists with task ids and inline task bodies', () => {
+  const note = {
+    blocks: [
+      {
+        type: 'task_list',
+        items: [
+          { type: 'task_item', text: 'First task', checked: false },
+          { type: 'task_item', text: 'Second task', checked: true },
+        ],
+      },
+    ],
+  };
+
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<ac:task-id>1<\/ac:task-id>/);
+  assert.match(rendered.value, /<ac:task-id>2<\/ac:task-id>/);
+  assert.match(rendered.value, /<ac:task-body>First task<\/ac:task-body>/);
+  assert.doesNotMatch(rendered.value, /<ac:task-body><p>/);
+});
+
+test('renders tables with thead, paragraph-wrapped cells, and spans', () => {
+  const note = {
+    blocks: [
+      {
+        type: 'table',
+        headers: [{ text: 'Col A' }, { text: 'Col B' }],
+        rows: [
+          [{ text: 'Wide', colspan: 2 }],
+          [{ text: 'Tall', rowspan: 2 }, { text: 'Cell' }],
+        ],
+      },
+    ],
+  };
+
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<thead><tr><th><p>Col A<\/p><\/th><th><p>Col B<\/p><\/th><\/tr><\/thead>/);
+  assert.match(rendered.value, /<td colspan="2"><p>Wide<\/p><\/td>/);
+  assert.match(rendered.value, /<td rowspan="2"><p>Tall<\/p><\/td>/);
+});
+
+test('preserves rich table cell content from structured blocks', () => {
+  const note = {
+    blocks: [
+      {
+        type: 'table',
+        rows: [
+          [
+            {
+              children: [
+                { type: 'paragraph', text: 'A paragraph' },
+                {
+                  type: 'bullet_list',
+                  items: [
+                    { type: 'list_item', children: [{ type: 'paragraph', text: 'A list item' }] },
+                  ],
+                },
+              ],
+            },
+          ],
+        ],
+      },
+    ],
+  };
+
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<td><p>A paragraph<\/p><ul><li><p>A list item<\/p><\/li><\/ul><\/td>/);
+});
+
+test('renders widget connector macros for youtube and fallback links for unsupported embeds', () => {
+  const ast = {
+    type: 'doc',
+    children: [
+      { type: 'embed', url: 'https://www.youtube.com/watch?v=abc123' },
+      { type: 'embed', url: 'https://www.loom.com/share/abc123' },
+    ],
+  };
+
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<ac:structured-macro ac:name="widget">/);
+  assert.match(rendered.value, /https:\/\/www\.youtube\.com\/watch\?v=abc123/);
+  assert.match(rendered.value, /<a href="https:\/\/www\.loom\.com\/share\/abc123">https:\/\/www\.loom\.com\/share\/abc123<\/a>/);
+});
+
+test('renders image alignment and dimensions when present', () => {
+  const note = {
+    blocks: [
+      {
+        type: 'image',
+        url: 'https://example.com/image.png',
+        alt: 'Diagram',
+        width: 600,
+        height: 400,
+        align: 'center',
+      },
+    ],
+  };
+
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /ac:align="center"/);
+  assert.match(rendered.value, /ac:layout="center"/);
+  assert.match(rendered.value, /ac:original-width="600"/);
+  assert.match(rendered.value, /ac:original-height="400"/);
+  assert.match(rendered.value, /<ac:parameter ac:name="width">600<\/ac:parameter>/);
+});
+
+test('renders underline, super/subscript, and confluence-style strikethrough inline markup', () => {
+  const ast = parseSliteMarkdownToAst('This has <u>underline</u>, ^sup^, ~sub~, and ~~strike~~.');
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<u>underline<\/u>/);
+  assert.match(rendered.value, /<sup>sup<\/sup>/);
+  assert.match(rendered.value, /<sub>sub<\/sub>/);
+  assert.match(rendered.value, /<s>strike<\/s>/);
+  assert.doesNotMatch(rendered.value, /<del>/);
+});
+
+test('renders structured date and tile blocks', () => {
+  const note = {
+    blocks: [
+      { type: 'date', value: '2026-03-18T09:00:00.000Z' },
+      { type: 'tile', title: 'Linked note', url: 'https://app.slite.com/app/note/abc123', content: 'Summary' },
+    ],
+  };
+
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<ac:date ac:date="2026-03-18" \/>/);
+  assert.match(rendered.value, /<ac:structured-macro ac:name="panel">/);
+  assert.match(rendered.value, /Linked note/);
+  assert.match(rendered.value, /Summary/);
+});
+
+test('builds collection notes into a static table when child row metadata is available', () => {
+  const note = {
+    type: 'collection',
+    columns: [
+      { id: 'status', label: 'Status' },
+      { id: 'owner', label: 'Owner' },
+    ],
+    collectionChildren: [
+      {
+        title: 'Task A',
+        attributes: [
+          { id: 'status', value: 'Open' },
+          { id: 'owner', displayName: 'Ari' },
+        ],
+      },
+    ],
+    raw: { type: 'collection', columns: [{ id: 'status', label: 'Status' }, { id: 'owner', label: 'Owner' }] },
+  };
+
+  const ast = buildInternalAst(note);
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.equal(ast.source, 'slite-collection');
+  assert.match(rendered.value, /<th><p>Title<\/p><\/th>/);
+  assert.match(rendered.value, /<td><p>Task A<\/p><\/td>/);
+  assert.match(rendered.value, /<td><p>Open<\/p><\/td>/);
+  assert.match(rendered.value, /<td><p>Ari<\/p><\/td>/);
 });

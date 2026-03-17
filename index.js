@@ -50,7 +50,11 @@ const OUTPUT_ROOT = path.join(os.homedir(), 'Desktop', 'Slite2Confluence');
       const parentPageId = await waitForParentPageId(note.parentNoteId, createdPages, completedNotes, confluenceCxt.pageId);
       const result = await migrateSingleNote(note, parentPageId, { sliteCxt, confluenceCxt, convert, bypassDuplicateError, clients });
       if (result && result.pageId) {
-        createdPages[note.id] = result.pageId;
+        createdPages[note.id] = {
+          pageId: result.pageId,
+          title: result.pageTitle,
+          body: result.body,
+        };
       }
     } catch (error) {
       console.error(`Failed note ${note.id}: ${error.message}`);
@@ -58,6 +62,8 @@ const OUTPUT_ROOT = path.join(os.homedir(), 'Desktop', 'Slite2Confluence');
       completedNotes.add(note.id);
     }
   });
+
+  await runInternalLinkSecondPass(createdPages, confluenceCxt, clients);
 })();
 
 async function migrateSingleNote(note, parentPageId, context) {
@@ -69,6 +75,8 @@ async function migrateSingleNote(note, parentPageId, context) {
 
   const startedAt = new Date().toISOString();
   const structuredNote = await fetchSliteNoteStructured(note.id, note.title, sliteCxt, { fetchImpl: clients.slite.fetch });
+  structuredNote.collectionChildren = Array.isArray(note.collectionChildren) ? note.collectionChildren : [];
+  structuredNote.type = note.type || (structuredNote.raw && structuredNote.raw.type) || '';
 
   if (structuredNote.markdown && structuredNote.markdown.trim()) {
     await fs.promises.writeFile(path.join(noteDir, 'note.md'), structuredNote.markdown, 'utf8');
@@ -141,10 +149,11 @@ async function migrateSingleNote(note, parentPageId, context) {
   });
 
   const rewritten = rewriteStorageAttachmentUrls(rendered.value, uploadByUrl);
+  const finalBody = prependReviewStateMacro(structuredNote.raw, rewritten.value);
   await updateConfluencePageBody(
     pageId,
     pageTitle,
-    rewritten.value,
+    finalBody,
     confluenceCxt,
     { fetchImpl: clients.confluence.fetch },
   );
@@ -206,7 +215,7 @@ async function migrateSingleNote(note, parentPageId, context) {
     `confluencePageId=${pageId}`,
   ].join(' | '));
 
-  return { pageId };
+  return { pageId, pageTitle, body: finalBody };
 }
 
 function printAstSummary(noteId, ast) {
@@ -235,7 +244,7 @@ async function waitForParentPageId(parentNoteId, createdPages, completedNotes, f
   if (!parentNoteId) return fallbackParentPageId;
 
   for (;;) {
-    if (createdPages[parentNoteId]) return createdPages[parentNoteId];
+    if (createdPages[parentNoteId] && createdPages[parentNoteId].pageId) return createdPages[parentNoteId].pageId;
     if (completedNotes.has(parentNoteId)) return fallbackParentPageId;
     await sleep(50);
   }
@@ -250,6 +259,12 @@ function escapeXmlText(value) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+function escapeXmlAttribute(value) {
+  return escapeXmlText(value)
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
 function getDiscoveryContent(structuredNote) {
@@ -276,4 +291,89 @@ function getDiscoveryContent(structuredNote) {
   }
 
   return '';
+}
+
+async function runInternalLinkSecondPass(createdPages, confluenceCxt, clients) {
+  const pageEntries = Object.entries(createdPages);
+  if (pageEntries.length === 0) return;
+
+  const titleByNoteId = new Map(
+    pageEntries.map(([noteId, page]) => [String(noteId), String(page.title || '').trim()]).filter(([, title]) => title),
+  );
+
+  await mapLimit(pageEntries, 2, async ([noteId, page]) => {
+    if (!page || !page.pageId || !page.body) return;
+    const rewrittenBody = rewriteInternalSliteLinks(page.body, titleByNoteId);
+    if (rewrittenBody === page.body) return;
+
+    await updateConfluencePageBody(
+      page.pageId,
+      page.title,
+      rewrittenBody,
+      confluenceCxt,
+      { fetchImpl: clients.confluence.fetch },
+    );
+    createdPages[noteId].body = rewrittenBody;
+  });
+}
+
+function rewriteInternalSliteLinks(body, titleByNoteId) {
+  return String(body || '').replace(
+    /<a\s+href="([^"]*app\.slite\.com\/app\/note\/([^"\/?#]+)[^"]*)">([\s\S]*?)<\/a>/gi,
+    (_full, _href, noteId, labelHtml) => {
+      const title = titleByNoteId.get(String(noteId).trim());
+      if (!title) return _full;
+
+      const plainLabel = stripHtml(labelHtml);
+      const bodyXml = plainLabel && plainLabel !== title
+        ? `<ac:plain-text-link-body>${toCdata(plainLabel)}</ac:plain-text-link-body>`
+        : '';
+
+      return `<ac:link><ri:page ri:content-title="${escapeXmlAttribute(title)}"/>${bodyXml}</ac:link>`;
+    },
+  );
+}
+
+function prependReviewStateMacro(rawNote, body) {
+  const reviewState = String(
+    (rawNote && rawNote.reviewState)
+    || (rawNote && rawNote.note && rawNote.note.reviewState)
+    || '',
+  ).trim();
+
+  if (!reviewState || reviewState.toLowerCase() === 'verified') {
+    return body;
+  }
+
+  const reviewStateColours = {
+    outdated: 'Red',
+    verificationrequested: 'Yellow',
+    verificationexpired: 'Grey',
+  };
+
+  const colour = reviewStateColours[reviewState.toLowerCase()] || 'Grey';
+  const macro = [
+    '<ac:structured-macro ac:name="status">',
+    `  <ac:parameter ac:name="title">${escapeXmlText(reviewState)}</ac:parameter>`,
+    `  <ac:parameter ac:name="colour">${colour}</ac:parameter>`,
+    '  <ac:parameter ac:name="subtle">true</ac:parameter>',
+    '</ac:structured-macro>',
+  ].join('\n');
+
+  return `${macro}${body}`;
+}
+
+function stripHtml(value) {
+  return String(value || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+function toCdata(value) {
+  return `<![CDATA[${String(value || '').replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
 }
