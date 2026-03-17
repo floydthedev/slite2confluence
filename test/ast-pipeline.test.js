@@ -158,3 +158,16 @@ test('renders markdown tel links as confluence links', () => {
 
   assert.match(rendered.value, /<a href="tel:\+61290042273">\+61 2 9004 2273<\/a>/);
 });
+
+test('renders html br tags inside table cells as line breaks', () => {
+  const ast = parseSliteMarkdownToAst([
+    '| Team | Leads |',
+    '| --- | --- |',
+    '| Strategic Leadership<br />Andrew Smith<br />Jonathan Tillick | Design Leadership<br />Devin Fennell |',
+  ].join('\n'));
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<table><tbody>/);
+  assert.match(rendered.value, /<td>Strategic Leadership<br \/>Andrew Smith<br \/>Jonathan Tillick<\/td>/);
+  assert.doesNotMatch(rendered.value, /&lt;br\s*\/?&gt;/);
+});

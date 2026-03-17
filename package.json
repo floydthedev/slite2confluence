@@ -1,7 +1,7 @@
 {
   "name": "@itareeee/slite2confl",
   "version": "0.2.6",
-  "description": "",
+  "description": "Migrate Slite notes and channels into Confluence Cloud",
   "main": "index.js",
   "scripts": {
     "test": "node --test",
