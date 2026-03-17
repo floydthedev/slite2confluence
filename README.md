@@ -38,6 +38,41 @@ $ npx slite2confluence [options] <slite-url> <confluence-url>
 - `--confluence-cloud-id` (or env `CONFLUENCE_CLOUD_ID`)
   - Use this when you are using scoped Atlassian API tokens via `api.atlassian.com`
 
+### Required Token Permissions
+
+#### Slite
+
+Slite uses a personal API key rather than granular OAuth scopes for this tool.
+
+- The key is generated in Slite Settings > API.
+- Per Slite's auth docs, the API key authorizes access to all content the authenticated user can access.
+- This tool only performs read operations against Slite (`GET /notes`, `GET /notes/{id}`, `GET /notes/{id}/children`), but the API key itself is not limited to read-only scopes.
+
+#### Confluence
+
+If you are using a classic Atlassian API token with your `*.atlassian.net` site URL, you typically just need the token plus the user's existing Confluence permissions.
+
+If you are using a scoped Atlassian API token via `api.atlassian.com`, this project needs the following granular scopes:
+
+- `write:page:confluence`
+  - Create destination pages.
+- `read:page:confluence`
+  - Read the current page version before updating page bodies after attachment upload.
+- `write:content:confluence`
+  - Required because the tool currently performs the final page body update via the legacy `PUT /wiki/rest/api/content/{id}` endpoint after attachment upload.
+- `read:space:confluence`
+  - Resolve the destination space id from the space key.
+- `write:attachment:confluence`
+  - Upload attachments to migrated pages.
+- `read:content-details:confluence`
+  - Search Confluence users by display name for `@mentions`, and is also required by Atlassian's attachment upload endpoint. This also covers the expanded content reads used during the migration flow.
+
+Notes:
+
+- If page creation succeeds but the migration later fails while uploading attachments or finalizing the migrated page body, the missing scope is most likely `write:content:confluence`.
+- Mention resolution is best-effort. If `read:content-details:confluence` is missing, mention lookup can fail and the tool will fall back to plain text names where possible.
+- The Confluence user also still needs normal product permissions in the target site/space, such as access to the site, view access to the space, and permission to create/edit pages and upload attachments.
+
 ### Migration Pipeline
 
 By default, migration uses a structured pipeline:
