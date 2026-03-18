@@ -223,6 +223,32 @@ test('renders task lists with task ids and inline task bodies', () => {
   assert.doesNotMatch(rendered.value, /<ac:task-body><p>/);
 });
 
+test('keeps task ids unique across multiple task lists on the same page', () => {
+  const ast = {
+    type: 'doc',
+    children: [
+      {
+        type: 'task_list',
+        items: [
+          { type: 'list_item', checked: false, children: [{ type: 'paragraph', text: 'First' }] },
+        ],
+      },
+      {
+        type: 'task_list',
+        items: [
+          { type: 'list_item', checked: false, children: [{ type: 'paragraph', text: 'Second' }] },
+        ],
+      },
+    ],
+  };
+
+  const rendered = renderAstToConfluenceStorage(ast);
+
+  assert.match(rendered.value, /<ac:task-id>1<\/ac:task-id>/);
+  assert.match(rendered.value, /<ac:task-id>2<\/ac:task-id>/);
+  assert.doesNotMatch(rendered.value, /<ac:task-id>1<\/ac:task-id>[\s\S]*<ac:task-id>1<\/ac:task-id>/);
+});
+
 test('renders tables with thead, paragraph-wrapped cells, and spans', () => {
   const note = {
     blocks: [

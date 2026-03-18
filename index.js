@@ -345,16 +345,23 @@ function prependReviewStateMacro(rawNote, body) {
     return body;
   }
 
+  const normalizedState = reviewState.toLowerCase();
   const reviewStateColours = {
     outdated: 'Red',
     verificationrequested: 'Yellow',
     verificationexpired: 'Grey',
   };
+  const reviewStateLabels = {
+    outdated: 'Outdated',
+    verificationrequested: 'Verification Requested',
+    verificationexpired: 'Verification Expired',
+  };
 
-  const colour = reviewStateColours[reviewState.toLowerCase()] || 'Grey';
+  const colour = reviewStateColours[normalizedState] || 'Grey';
+  const label = reviewStateLabels[normalizedState] || reviewState;
   const macro = [
     '<ac:structured-macro ac:name="status">',
-    `  <ac:parameter ac:name="title">${escapeXmlText(reviewState)}</ac:parameter>`,
+    `  <ac:parameter ac:name="title">${escapeXmlText(label)}</ac:parameter>`,
     `  <ac:parameter ac:name="colour">${colour}</ac:parameter>`,
     '  <ac:parameter ac:name="subtle">true</ac:parameter>',
     '</ac:structured-macro>',
