@@ -99,7 +99,7 @@ async function migrateSingleNote(note, parentPageId, context) {
   const successfulDownloads = downloads.filter((item) => item.download && item.download.status === 'success');
   const pageTitle = structuredNote.title || note.title;
 
-  const pageId = await createConfluencePage(
+  let pageId = await createConfluencePage(
     pageTitle,
     '<p>Migrating attachments...</p>',
     parentPageId,
@@ -150,13 +150,31 @@ async function migrateSingleNote(note, parentPageId, context) {
 
   const rewritten = rewriteStorageAttachmentUrls(rendered.value, uploadByUrl);
   const finalBody = prependReviewStateMacro(structuredNote.raw, rewritten.value);
-  await updateConfluencePageBody(
-    pageId,
-    pageTitle,
-    finalBody,
-    confluenceCxt,
-    { fetchImpl: clients.confluence.fetch },
-  );
+  try {
+    await updateConfluencePageBody(
+      pageId,
+      pageTitle,
+      finalBody,
+      confluenceCxt,
+      { fetchImpl: clients.confluence.fetch },
+    );
+  } catch (updateErr) {
+    if (/404/.test(updateErr.message)) {
+      console.warn(`[confluence] placeholder page ${pageId} not found; recreating with final content`);
+      const recoveredId = await createConfluencePage(
+        pageTitle,
+        finalBody,
+        parentPageId,
+        true,
+        confluenceCxt,
+        { fetchImpl: clients.confluence.fetch },
+      );
+      if (!recoveredId) throw updateErr;
+      pageId = recoveredId;
+    } else {
+      throw updateErr;
+    }
+  }
 
   const uploadByUrlManifest = new Map(uploads.map((u) => [u.originalUrl, u.upload]));
   const rewrittenByUrl = new Map(rewritten.rewrites.map((entry) => [entry.originalUrl, entry]));
