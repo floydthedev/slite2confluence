@@ -7,7 +7,9 @@
       "WebSearch",
       "Bash(npm test:*)",
       "WebFetch(domain:community.atlassian.com)",
-      "Bash(gh pr:*)"
+      "Bash(gh pr:*)",
+      "WebFetch(domain:stiltsoft.com)",
+      "WebFetch(domain:www.kolekti.com)"
     ]
   }
 }
